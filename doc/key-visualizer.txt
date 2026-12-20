@@ -1,0 +1,186 @@
+*key-visualizer.txt*	Key visualizer for Neovim
+
+==============================================================================
+INTRODUCTION					    *key-visualizer*
+
+key-visualizer.nvim shows the keys you press in a floating overlay: one
+line of recent key presses at the bottom center of the editor, which hides
+itself a moment after you stop typing.
+
+Requirements: Neovim 0.12+
+
+==============================================================================
+USAGE						    *key-visualizer-usage*
+
+							*:KeyVisualizer*
+:KeyVisualizer [start, stop, toggle]
+	Turn the key capture on or off. Without an argument, toggles.
+	When the capture stops, the history is cleared and the overlay is
+	hidden.
+
+If |key-visualizer-setup()| was never called, the first :KeyVisualizer runs
+it with the default configuration.
+
+The overlay appears while keys are captured and hides after 'hide_after'
+milliseconds without input; see |key-visualizer-options|.
+
+Keys are shown in |keycode| form (<Up>, <C-a>, <Esc>, ...). Mouse input
+(clicks, drags, wheel) is captured the same way, but its entries match the
+default 'exclude' patterns and are hidden; see |key-visualizer-exclude|.
+
+==============================================================================
+CONFIGURATION					    *key-visualizer-config*
+
+							*key-visualizer-setup()*
+>lua
+	require("key-visualizer").setup({
+		hide_after = 2000,
+		position = "bottom-right",
+	})
+<
+Options and defaults:					*key-visualizer-options*
+
+	show			"typed" (default) or "key"
+				"typed" shows the raw input before mappings
+				were applied; "key" shows the keys after
+				mappings were applied.
+
+	max_keys		10 (default)
+				Maximum number of entries kept. Input that
+				arrives in one batch (a mapping expansion, a
+				paste) counts as a single entry.
+
+	hide_after		1500 (default)
+				Milliseconds without input before the
+				overlay hides. <= 0 keeps the overlay visible
+				while the capture runs.
+
+	position		"bottom-center" (default), "bottom-right",
+				"bottom-left", "top-right", "top-left",
+				"top-center"
+				Anchor position of the overlay in the editor
+				window.
+
+	offset			{ row = 0, col = 0 } (default)
+				Shift in cells applied after the position
+				anchor: +row moves down, +col moves right.
+				The origin is clamped so it never passes
+				any preset anchor.
+
+	border			"rounded" (default)
+				Border style, see |nvim_open_win()|.
+				Use "none" to disable the border.
+
+	zindex			200 (default)
+				Stacking order of the overlay.
+
+	separator		" " (single space, default)
+				Text placed between entries. Control
+				characters are converted to their keytrans
+				display form (<Tab> for a tab). The whole
+				separator is painted with
+				KeyVisualizerSeparator, even where it
+				displays as a key group; see
+				|key-visualizer-highlights|.
+
+	item_separator		{ left = "", right = "" } (default)
+				Decoration wrapped around every entry: the
+				left string is prepended and the right
+				appended to each entry, before the entries
+				are joined with 'separator'. Control
+				characters become their keytrans display
+				form like in 'separator'. Each entry's
+				decoration is painted with
+				KeyVisualizerNormalSeparator, or with
+				KeyVisualizerSpecialSeparator when the
+				entry contains a <...> key group; see
+				|key-visualizer-highlights|.
+
+	exclude		{ "Mouse", "Drag", "Release", "ScrollWheel" }
+				(default)
+				Lua patterns. An entry whose displayed text
+				contains a pattern is not recorded: hidden
+				input does not repaint the overlay, does not
+				re-arm the hide timer and does not consume a
+				max_keys slot. The default patterns cover the
+				mouse key codes (<LeftMouse>, <LeftDrag>,
+				<LeftRelease>, <MouseMove>, <ScrollWheelUp>
+				and their numbered and modifier variants).
+				{} disables exclusion. A value that is not an
+				array of valid Lua patterns warns and falls
+				back to the default list.
+
+	enabled			false (default)
+				true starts the capture right away in
+				setup(). When setup() runs again, false stops
+				a capture that a previous setup() or command
+				started; the first setup() call leaves the
+				capture state untouched. Conversely, running
+				setup() again with true restarts a capture
+				that ":KeyVisualizer stop" had stopped.
+
+Exclude patterns					*key-visualizer-exclude*
+
+Patterns are matched (string.find semantics) against the whole rendered
+entry, not per key. A batch (paste or mapping expansion, one entry) is
+hidden when any part of its text matches, so a batch mixing text with an
+excluded key disappears as a whole. Patterns are case-sensitive and apply
+to plain characters as well: to hide only key codes without touching
+pasted text, anchor them in |keycode| form, e.g. "<Release>".
+
+With show = "key" and a mapping on a mouse key, the entry is the mapped
+result; the mouse code itself appears only with show = "typed".
+
+==============================================================================
+HIGHLIGHTS					    *key-visualizer-highlights*
+
+	KeyVisualizerNormal		links to |hl-NormalFloat|
+					overlay text
+	KeyVisualizerBorder		links to |hl-FloatBorder|
+					overlay border
+	KeyVisualizerSpecial		links to |hl-Special|
+					whole <...>-display entries
+	KeyVisualizerSeparator		links to |hl-NormalFloat|
+					separator between entries
+	KeyVisualizerNormalSeparator	links to |hl-NormalFloat|
+					decoration of plain-text entries
+	KeyVisualizerSpecialSeparator	links to |hl-Special|
+					decoration of <...>-display entries
+
+	The separator between entries is painted as a whole with
+	KeyVisualizerSeparator, even where it displays as a key group:
+	the sanitizer rewrites control characters to their keytrans
+	form (a tab shows as <Tab>) before joining, and a separator
+	containing literal <...> text keeps the separator group, not
+	KeyVisualizerSpecial.
+
+	An entry that contains a <...> key group anywhere -
+	including a batch mixing text and keys, e.g. a pasted
+	<Leader>e - is painted with KeyVisualizerSpecial as a
+	whole, so a combination never splits between the Special
+	and Normal groups. A plain-text entry is left unpainted
+	and keeps the window's KeyVisualizerNormal.
+
+	The item_separator decoration around each entry follows the
+	entry's display: when the entry contains a <...> key group
+	(<C-a>, <Esc>; a batch mixing text and keys counts too) both
+	sides of its decoration use KeyVisualizerSpecialSeparator,
+	otherwise KeyVisualizerNormalSeparator - mirroring the
+	entry's own group.
+
+==============================================================================
+LIMITATIONS					    *key-visualizer-limitations*
+
+  - Keys consumed by getchar()/getcharstr() never reach |vim.on_key()| and
+    are not displayed (see |vim.on_key()| notes).
+  - Input arriving in one batch (paste, mapping expansion) is displayed as
+    a single entry; it is not split per key. An exclude pattern matching
+    any part of the batch hides the whole entry.
+
+==============================================================================
+HEALTH						    *key-visualizer-health*
+
+:checkhealth key-visualizer
+	Checks that the running Neovim satisfies the 0.12+ requirement.
+
+vim:tw=78:ts=8:noet:ft=help:norl:

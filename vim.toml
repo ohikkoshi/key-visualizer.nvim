@@ -1,0 +1,7 @@
+# selene standard library for Neovim plugins.
+# Referenced from selene.toml as `std = "vim"`.
+[selene]
+base = "lua51"
+
+[vim]
+any = true
