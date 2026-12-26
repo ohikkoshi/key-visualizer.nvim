@@ -5,6 +5,7 @@
 ---@field show? "typed"|"key" Which input to display: the raw typed keys, or the keys after mappings were applied
 ---@field max_keys? integer Maximum number of entries kept in the history (oldest are dropped)
 ---@field hide_after? integer Milliseconds without input before the overlay hides; <= 0 keeps it visible
+---@field clear_on_hide? boolean Clear the history when the idle-hide timer hides the overlay
 ---@field position? "bottom-right"|"bottom-left"|"bottom-center"|"top-right"|"top-left"|"top-center" Overlay anchor in the editor window
 ---@field offset? { row: integer, col: integer } Shift from the anchor; +row down, +col right
 ---@field border? string Floating border style (see |nvim_open_win()|)
@@ -22,6 +23,7 @@
 ---@field show "typed"|"key"
 ---@field max_keys integer
 ---@field hide_after integer
+---@field clear_on_hide boolean
 ---@field position "bottom-right"|"bottom-left"|"bottom-center"|"top-right"|"top-left"|"top-center"
 ---@field offset { row: integer, col: integer }
 ---@field border string
@@ -38,6 +40,7 @@ M.defaults = {
   show = 'typed',
   max_keys = 10,
   hide_after = 1500,
+  clear_on_hide = true,
   position = 'bottom-center',
   offset = { row = 0, col = 0 },
   border = 'rounded',
@@ -74,6 +77,9 @@ local validators = {
   end,
   hide_after = function(v)
     return type(v) == 'number'
+  end,
+  clear_on_hide = function(v)
+    return type(v) == 'boolean'
   end,
   position = function(v)
     return type(v) == 'string' and POSITIONS[v] == true

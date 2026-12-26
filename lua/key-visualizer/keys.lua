@@ -46,6 +46,15 @@ function M.get_history()
   return copy
 end
 
+---Drop the display history while capture keeps running. Used by the
+---idle-hide path (window.on_idle_hide): that path hides the overlay
+---itself, so the listener is not notified. A render already scheduled for
+---a key typed around the timer expiry reads the live (now empty) list and
+---hides too; that one key is not displayed, the input itself is unaffected.
+function M.clear_history()
+  history = {}
+end
+
 ---Append one entry and notify the listener via vim.schedule (UI code must not
 ---run inside on_key). Keys of one input cycle coalesce into a single render.
 ---@param entry string Textual form of the captured input.

@@ -3,7 +3,8 @@
 -- One floating window, one line: history entries wrapped in the configured
 -- item_separator sides, joined by the configured separator, newest on the
 -- right. The window is created lazily on the first render and hidden again
--- after `hide_after` ms without input.
+-- after `hide_after` ms without input; that idle hide also clears the key
+-- history when `clear_on_hide` is enabled.
 
 local config = require('key-visualizer.config')
 
@@ -22,6 +23,12 @@ local winid
 ---Bumped on every render and hide so a hide queued by an expired timer can
 ---detect a newer render and skip itself instead of closing the new overlay.
 local generation = 0
+
+---Called with no arguments after the idle-hide timer has closed the
+---overlay, and only when options.clear_on_hide allows clearing. Assigned
+---by setup() (to keys.clear_history); nil until then.
+---@type (fun(): any)?
+M.on_idle_hide = nil
 
 ---Default highlight groups. Reapplied on every render so the overlay stays
 ---styled after colorscheme changes; `default = true` keeps user definitions.
@@ -221,6 +228,18 @@ local function arm_hide_timer()
       vim.schedule_wrap(function()
         if gen == generation then
           M.hide()
+          -- type() guard: direct writes bypass validation; an invalid
+          -- value behaves like the default (clear).
+          local clear = config.options.clear_on_hide
+          if type(clear) ~= 'boolean' then
+            clear = config.defaults.clear_on_hide
+          end
+          -- Read the live listener so one wired (or cleared) after the
+          -- timer was armed is honored.
+          local listener = M.on_idle_hide
+          if clear and listener then
+            listener()
+          end
         end
       end)
     )

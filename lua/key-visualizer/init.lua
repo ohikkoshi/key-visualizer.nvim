@@ -14,6 +14,9 @@ function M.setup(opts)
   config.setup(opts)
   configured = true
   keys.on_update = window.render
+  -- The idle-hide timer clears the key history through this listener;
+  -- window.lua checks options.clear_on_hide before firing it.
+  window.on_idle_hide = keys.clear_history
   -- Reposition a visible overlay on grid changes (a hidden one stays
   -- hidden); the repaint intentionally re-arms the hide timer.
   local group = vim.api.nvim_create_augroup('key-visualizer', { clear = true })

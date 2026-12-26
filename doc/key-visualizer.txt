@@ -55,6 +55,15 @@ Options and defaults:					*key-visualizer-options*
 				overlay hides. <= 0 keeps the overlay visible
 				while the capture runs.
 
+	clear_on_hide		true (default)
+				Clear the key history when the overlay
+				hides because hide_after elapsed without
+				input, so the next show starts empty.
+				false keeps the entries until the capture
+				stops (the only other automatic clear). No
+				effect with hide_after <= 0, which never
+				auto-hides.
+
 	position		"bottom-center" (default), "bottom-right",
 				"bottom-left", "top-right", "top-left",
 				"top-center"

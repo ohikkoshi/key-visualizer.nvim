@@ -61,6 +61,9 @@ require("key-visualizer").setup({
   show = "typed",        -- "typed" = raw input, "key" = after mappings
   max_keys = 10,         -- entries kept in the history
   hide_after = 1500,     -- ms without input before hiding; <= 0 keeps it visible
+  clear_on_hide = true,  -- the idle hide also clears the history, so the
+                         -- next show starts empty; false keeps the old
+                         -- entries until the capture stops
   position = "bottom-center", -- one of: bottom-*/top-* (right|left|center)
   offset = { row = 0, col = 0 }, -- shift from the anchor: +row down, +col right
   border = "rounded",    -- |nvim_open_win()| border style, or "none"
