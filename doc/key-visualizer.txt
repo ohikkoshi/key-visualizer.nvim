@@ -76,6 +76,40 @@ Options and defaults:					*key-visualizer-options*
 				The origin is clamped so it never passes
 				any preset anchor.
 
+	avoid_cursor		false (default)
+				true moves the overlay to the opposite
+				vertical edge (bottom-* <-> top-*) on any
+				render where the cursor is on one of its
+				drawn rows or within 'avoid_cursor_margin'
+				rows of them; the horizontal anchor, column
+				and width are unchanged, so the moved
+				position is exactly the same position with
+				the vertical anchor swapped (offset
+				included). The check compares the placed
+				overlay's real rows (border included) with
+				the real screen row of the window holding
+				the cursor, so it is unaffected by
+				'cmdheight', the tabline or a displayed
+				'winbar'. Every repaint re-checks, including
+				resize events, so the overlay returns to
+				the configured position as soon as the
+				cursor leaves the band. On grids too small
+				to fit the overlay clear of the cursor even
+				when inverted, the inverted position is
+				shown as-is.
+
+	avoid_cursor_margin	3 (default)
+				Only used with 'avoid_cursor'. A cursor row
+				within this many rows above or below the
+				overlay's drawn rows (border included)
+				counts as covered and triggers the
+				inversion; 0 restricts it to renders where
+				the overlay overlaps the cursor line. The
+				inverted placement is never re-checked, so
+				a margin that reaches the cursor even when
+				inverted (tiny grids or a large margin) is
+				shown as-is.
+
 	border			"rounded" (default)
 				Border style, see |nvim_open_win()|.
 				Use "none" to disable the border.
@@ -105,7 +139,7 @@ Options and defaults:					*key-visualizer-options*
 				entry contains a <...> key group; see
 				|key-visualizer-highlights|.
 
-	exclude		{ "Mouse", "Drag", "Release", "ScrollWheel" }
+	exclude			{ "Mouse", "Drag", "Release", "ScrollWheel" }
 				(default)
 				Lua patterns. An entry whose displayed text
 				contains a pattern is not recorded: hidden

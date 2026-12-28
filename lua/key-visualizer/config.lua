@@ -8,6 +8,8 @@
 ---@field clear_on_hide? boolean Clear the history when the idle-hide timer hides the overlay
 ---@field position? "bottom-right"|"bottom-left"|"bottom-center"|"top-right"|"top-left"|"top-center" Overlay anchor in the editor window
 ---@field offset? { row: integer, col: integer } Shift from the anchor; +row down, +col right
+---@field avoid_cursor? boolean Move the overlay to the opposite vertical edge while the cursor is on or near its rows
+---@field avoid_cursor_margin? integer Rows above and below the overlay's drawn rows that still count as a cursor collision (with avoid_cursor)
 ---@field border? string Floating border style (see |nvim_open_win()|)
 ---@field zindex? integer Stacking order of the overlay
 ---@field separator? string Separator placed between entries
@@ -26,6 +28,8 @@
 ---@field clear_on_hide boolean
 ---@field position "bottom-right"|"bottom-left"|"bottom-center"|"top-right"|"top-left"|"top-center"
 ---@field offset { row: integer, col: integer }
+---@field avoid_cursor boolean
+---@field avoid_cursor_margin integer
 ---@field border string
 ---@field zindex integer
 ---@field separator string
@@ -43,6 +47,8 @@ M.defaults = {
   clear_on_hide = true,
   position = 'bottom-center',
   offset = { row = 0, col = 0 },
+  avoid_cursor = false,
+  avoid_cursor_margin = 3,
   border = 'rounded',
   zindex = 200,
   separator = ' ',
@@ -86,6 +92,12 @@ local validators = {
   end,
   offset = function(v)
     return type(v) == 'table' and type(v.row or 0) == 'number' and type(v.col or 0) == 'number'
+  end,
+  avoid_cursor = function(v)
+    return type(v) == 'boolean'
+  end,
+  avoid_cursor_margin = function(v)
+    return type(v) == 'number' and v >= 0 and v % 1 == 0
   end,
   -- nvim_open_win() accepts a border style name or a border char table.
   border = function(v)

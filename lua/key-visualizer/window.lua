@@ -67,11 +67,13 @@ local function fit_left(text, max_cells)
   return (s:gsub('^[\128-\191]+', ''))
 end
 
----Placement (row/col/width, 0-based editor cells) anchored per
+---Placement (row/col/width/height, 0-based editor cells) anchored per
 ---options.position plus options.offset, clamped to the anchor range.
 ---@param width integer Window width in cells.
----@return { row: integer, col: integer, width: integer }
-local function place(width)
+---@param invert? boolean Swap the vertical anchor (top <-> bottom) for cursor
+---avoidance; the horizontal anchor, width and offset handling are unchanged.
+---@return { row: integer, col: integer, width: integer, height: integer }
+local function place(width, invert)
   local cols, rows = grid_size()
   local opts = config.options
   -- Lower bound: on degenerate grids cols - 2 <= 0 would make
@@ -84,7 +86,11 @@ local function place(width)
   local outer = width + frame
   -- type() guard: direct writes into config.options bypass validation.
   local position = type(opts.position) == 'string' and opts.position or config.defaults.position
-  local row = position:match('^top') and 0 or (rows - height - 1)
+  local top = position:match('^top') ~= nil
+  if invert then
+    top = not top
+  end
+  local row = top and 0 or (rows - height - 1)
   local col
   if position:match('right$') then
     col = cols - outer
@@ -99,7 +105,7 @@ local function place(width)
   col = col + (offset.col or 0)
   row = math.max(0, math.min(row, rows - height - 1))
   col = math.max(0, math.min(col, cols - outer))
-  return { row = row, col = col, width = width }
+  return { row = row, col = col, width = width, height = height }
 end
 
 ---Make sure the scratch buffer exists.
@@ -141,7 +147,7 @@ end
 ---Create or reposition the floating window. Render runs in a vim.schedule
 ---callback, where an escaping error would print a traceback on every input
 ---cycle, so a rejected config is retried once with a 'rounded' border.
----@param placement { row: integer, col: integer, width: integer }
+---@param placement { row: integer, col: integer, width: integer, height: integer }
 ---@return boolean ok false when the window could not be opened or updated
 local function ensure_window(placement)
   local opts = config.options
@@ -156,9 +162,9 @@ local function ensure_window(placement)
   -- A float belongs to the tab page it was opened in; after a tab switch,
   -- reopen it in the current one so the overlay stays visible.
   if
-      winid
-      and vim.api.nvim_win_is_valid(winid)
-      and vim.api.nvim_win_get_tabpage(winid) ~= vim.api.nvim_get_current_tabpage()
+    winid
+    and vim.api.nvim_win_is_valid(winid)
+    and vim.api.nvim_win_get_tabpage(winid) ~= vim.api.nvim_get_current_tabpage()
   then
     vim.api.nvim_win_close(winid, true)
     winid = nil
@@ -384,6 +390,32 @@ local function sanitize_text(value, fallback)
   return (value:gsub('%c', vim.fn.keytrans))
 end
 
+---The cursor's row on the screen grid (0-based), or nil when it cannot be
+---determined. win_screenpos() is 1-based and includes the tabline; winline()
+---is the cursor's 1-based row from its window's first text row (a stray < 1
+---makes the row unusable). Render runs in a vim.schedule callback, so these
+---calls are outside the vim.api restriction of |vim.on_key()| and luv
+---callbacks.
+---@return integer?
+local function cursor_screen_row()
+  local winpos = vim.fn.win_screenpos(vim.fn.winnr())
+  -- {0, 0} means the window was not found.
+  if winpos[1] == 0 then
+    return nil
+  end
+  local line = vim.fn.winline()
+  if type(line) ~= 'number' or line < 1 then
+    return nil
+  end
+  -- winline() counts from the window's first text row while win_screenpos()
+  -- returns its top row, so add back a displayed 'winbar' (getwininfo()'s
+  -- "winbar"). The current window always has a getwininfo() entry; the
+  -- guards match this module's style of tolerating malformed values.
+  local info = vim.fn.getwininfo(vim.fn.win_getid())[1]
+  local winbar = type(info) == 'table' and tonumber(info.winbar) or 0
+  return winpos[1] + line - 2 + winbar
+end
+
 ---Redraw the overlay with the given history and rearm the idle-hide timer.
 ---@param entries string[]? Entries (oldest first); nil or empty hides the overlay.
 function M.render(entries)
@@ -412,9 +444,40 @@ function M.render(entries)
   local line = fit_left(text, math.max(1, cols - 2))
   -- Use the return value: the module-level bufnr is typed optional.
   local buf = ensure_buf()
-  if not ensure_window(place(vim.fn.strwidth(line))) then
+  local width = vim.fn.strwidth(line)
+  local placement = place(width)
+  if not ensure_window(placement) then
     M.hide()
     return
+  end
+  -- avoid_cursor: compare the placed float's occupied rows (border
+  -- included; nvim_open_win() may have clamped the requested row, hence
+  -- the real position), widened by options.avoid_cursor_margin rows above
+  -- and below, with the cursor's screen row, and on a collision reopen at
+  -- the inverted vertical anchor. Exactly one retry: the inverted
+  -- placement is not re-checked, so a cursor inside its widened band (tiny
+  -- grids or a large margin) keeps it shown overlapping. A non-boolean
+  -- avoid_cursor behaves like false; direct writes bypass validate().
+  -- The reopen reuses the just-accepted config, so its failure is not
+  -- handled: the overlay would stay at the colliding placement.
+  local win = winid
+  if config.options.avoid_cursor == true and win then
+    -- type() guard: direct writes bypass validation; the condition
+    -- mirrors the validator, so invalid values (negative, fractional or
+    -- NaN) behave like the default margin.
+    local margin = config.options.avoid_cursor_margin
+    if type(margin) ~= 'number' or margin < 0 or margin % 1 ~= 0 then
+      margin = config.defaults.avoid_cursor_margin
+    end
+    local cursor_row = cursor_screen_row()
+    local top = vim.api.nvim_win_get_position(win)[1]
+    if
+      cursor_row
+      and top - margin <= cursor_row
+      and cursor_row <= top + placement.height - 1 + margin
+    then
+      ensure_window(place(width, true))
+    end
   end
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, { line })
   -- fit_left() returns a suffix of text, so the byte difference is exactly
