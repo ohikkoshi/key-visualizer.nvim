@@ -26,7 +26,7 @@ milliseconds without input; see |key-visualizer-options|.
 
 Keys are shown in |keycode| form (<Up>, <C-a>, <Esc>, ...). Mouse input
 (clicks, drags, wheel) is captured the same way, but its entries match the
-default 'exclude' patterns and are hidden; see |key-visualizer-exclude|.
+default 'exclude_keys' patterns and are hidden; see |key-visualizer-exclude-keys|.
 
 ==============================================================================
 CONFIGURATION					    *key-visualizer-config*
@@ -57,12 +57,14 @@ Options and defaults:					*key-visualizer-options*
 
 	clear_on_hide		true (default)
 				Clear the key history when the overlay
-				hides because hide_after elapsed without
-				input, so the next show starts empty.
-				false keeps the entries until the capture
-				stops (the only other automatic clear). No
-				effect with hide_after <= 0, which never
-				auto-hides.
+				hides automatically: hide_after elapsed
+				without input, or an 'exclude_mode' mode
+				was entered; the next show then starts
+				empty. false keeps the entries until the
+				capture stops. hide_after <= 0 only
+				disables the idle auto-hide; an
+				'exclude_mode' entry still hides and
+				clears right away.
 
 	position		"bottom-center" (default), "bottom-right",
 				"bottom-left", "top-right", "top-left",
@@ -139,7 +141,7 @@ Options and defaults:					*key-visualizer-options*
 				entry contains a <...> key group; see
 				|key-visualizer-highlights|.
 
-	exclude			{ "Mouse", "Drag", "Release", "ScrollWheel" }
+	exclude_keys		{ "Mouse", "Drag", "Release", "ScrollWheel" }
 				(default)
 				Lua patterns. An entry whose displayed text
 				contains a pattern is not recorded: hidden
@@ -153,6 +155,32 @@ Options and defaults:					*key-visualizer-options*
 				array of valid Lua patterns warns and falls
 				back to the default list.
 
+	exclude_mode		{} (default)
+				Mode chars. Input typed while the current
+				mode maps to a listed char is not recorded:
+				like an 'exclude_keys' match it does
+				not repaint the overlay, does not re-arm
+				the hide timer and does not consume a
+				max_keys slot.
+				Entering a listed mode also hides a visible
+				overlay right away, clearing the history
+				unless 'clear_on_hide' is false. {} shows
+				every mode. Chars: "n" normal (operator-
+				pending "no..." and the i_CTRL-O submodes
+				included), "v" visual (char, line and
+				block), "s" select, "i" insert (completion
+				and ^X included), "R" replace, "c"
+				command-line and Ex, "t" terminal. Prompt
+				modes (hit-enter "r", more "rm", confirm
+				"r?") and the shell ("!") are not
+				accepted: their leading chars are outside
+				the set above, and on Nvim 0.13+ their
+				input is not reported by |vim.on_key()|. A
+				key that switches modes (<Esc>, i, ...) counts
+				in the mode it was typed in. A value that is
+				not an array of listed chars warns and falls
+				back to the default {}.
+
 	enabled			false (default)
 				true starts the capture right away in
 				setup(). When setup() runs again, false stops
@@ -162,7 +190,7 @@ Options and defaults:					*key-visualizer-options*
 				setup() again with true restarts a capture
 				that ":KeyVisualizer stop" had stopped.
 
-Exclude patterns					*key-visualizer-exclude*
+Exclude patterns					*key-visualizer-exclude-keys*
 
 Patterns are matched (string.find semantics) against the whole rendered
 entry, not per key. A batch (paste or mapping expansion, one entry) is
@@ -217,8 +245,8 @@ LIMITATIONS					    *key-visualizer-limitations*
   - Keys consumed by getchar()/getcharstr() never reach |vim.on_key()| and
     are not displayed (see |vim.on_key()| notes).
   - Input arriving in one batch (paste, mapping expansion) is displayed as
-    a single entry; it is not split per key. An exclude pattern matching
-    any part of the batch hides the whole entry.
+    a single entry; it is not split per key. An 'exclude_keys' pattern
+    matching any part of the batch hides the whole entry.
 
 ==============================================================================
 HEALTH						    *key-visualizer-health*

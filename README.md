@@ -60,9 +60,11 @@ require("key-visualizer").setup({
   show = "typed",        -- "typed" = raw input, "key" = after mappings
   max_keys = 10,         -- entries kept in the history
   hide_after = 1500,     -- ms without input before hiding; <= 0 keeps it visible
-  clear_on_hide = true,  -- the idle hide also clears the history, so the
-                         -- next show starts empty; false keeps the old
-                         -- entries until the capture stops
+  clear_on_hide = true,  -- every automatic hide (idle timer expiry or
+                         -- entering an exclude_mode mode) also clears
+                         -- the history, so the next show starts empty;
+                         -- false keeps the old entries until the
+                         -- capture stops
   position = "bottom-center", -- one of: bottom-*/top-* (right|left|center)
   offset = { row = 0, col = 0 }, -- shift from the anchor: +row down, +col right
   avoid_cursor = false,  -- true: move the overlay to the opposite vertical
@@ -78,11 +80,17 @@ require("key-visualizer").setup({
                          -- per-entry decoration: "left" is prepended and
                          -- "right" appended to every entry, before they
                          -- are joined with "separator"
-  exclude = { "Mouse", "Drag", "Release", "ScrollWheel" },
+  exclude_keys = { "Mouse", "Drag", "Release", "ScrollWheel" },
                          -- Lua patterns; entries whose display text matches
                          -- one are not recorded. The default hides mouse
                          -- input (clicks, drags, wheel). {} replaces the
                          -- list entirely (a deep merge would not).
+  exclude_mode = {},     -- mode chars whose input stays hidden: "n" normal
+                         -- (operator-pending and i_CTRL-O included), "v"
+                         -- visual, "s" select, "i" insert, "R" replace,
+                         -- "c" cmdline/Ex, "t" terminal. Entering a listed
+                         -- mode also hides a visible overlay right away;
+                         -- {} shows every mode
   enabled = false,       -- true: start capturing from setup(); a later
                          -- setup() reapplies the flag: false stops a
                          -- running capture, true restarts one that the
@@ -104,13 +112,13 @@ require("key-visualizer").setup({
 - Keys consumed by `getchar()`/`getcharstr()` never reach `vim.on_key()`
   and are not displayed.
 - Input arriving in one batch (paste, mapping expansion) is shown as a
-  single entry; it is not split per key. An exclude pattern matching any
+  single entry; it is not split per key. An `exclude_keys` pattern matching any
   part of the batch hides the whole entry.
 - Mouse input (clicks, drags, wheel) is captured like keys, but hidden by
-  the default `exclude` patterns. Patterns apply to the whole rendered
+  the default `exclude_keys` patterns. Patterns apply to the whole rendered
   entry, so a batch mixing an excluded key with other text disappears as
   a whole; use keycode-form patterns like `"<Release>"` to stay precise.
-- With `avoid_cursor`, input excluded by an `exclude` pattern never
+- With `avoid_cursor`, input excluded by an `exclude_keys` pattern never
   repaints the overlay, so a cursor move right after such input (e.g. a
   mouse click) is reflected only when the next recorded input repaints.
 

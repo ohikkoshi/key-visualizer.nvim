@@ -3,8 +3,10 @@
 -- Listens to every input key via |vim.on_key()| and keeps a display history.
 -- Rendering is delegated to an optional on_update listener so this module
 -- stays free of any UI dependency (setup() wires it to the overlay).
--- Input whose display text matches an options.exclude pattern is dropped
--- before it reaches the history.
+-- Input whose display text matches an options.exclude_keys pattern is dropped
+-- before it reaches the history, as is input typed while
+-- options.exclude_mode lists the current mode (setup() additionally hides
+-- a visible overlay when such a mode is entered).
 
 local config = require('key-visualizer.config')
 
@@ -46,11 +48,11 @@ function M.get_history()
   return copy
 end
 
----Drop the display history while capture keeps running. Used by the
----idle-hide path (window.on_idle_hide): that path hides the overlay
----itself, so the listener is not notified. A render already scheduled for
----a key typed around the timer expiry reads the live (now empty) list and
----hides too; that one key is not displayed, the input itself is unaffected.
+---Drop the display history while capture keeps running. Used by the hide
+---paths (window.on_hide): those paths hide the overlay themselves, so the
+---listener is not notified. A render already scheduled for a key typed
+---around the timer expiry reads the live (now empty) list and hides too;
+---that one key is not displayed, the input itself is unaffected.
 function M.clear_history()
   history = {}
 end
@@ -95,14 +97,47 @@ local function prettify(s)
   )
 end
 
----Whether the entry's display text matches one of the exclude patterns.
+---Whether the entry's display text matches one of the exclude_keys patterns.
 ---No per-key pcall: a malformed pattern (via direct writes) raises into
 ---on_key's pcall, which stops capture and notifies.
 ---@param entry string Display text (prettified keytrans output).
 ---@return boolean
-local function is_excluded(entry)
-  for _, pattern in ipairs(config.options.exclude) do
+local function key_excluded(entry)
+  for _, pattern in ipairs(config.options.exclude_keys) do
     if entry:find(pattern) then
+      return true
+    end
+  end
+  return false
+end
+
+---Mode normalization for the first character of a mode() string: visual and
+---select have line- and block-wise variants (V, S, and the literal Ctrl-V /
+---Ctrl-S control bytes) that belong to the "v" / "s" families. Every other
+---first character is a family char itself; the multi-char submodes ("no",
+---"ic", "Rv", the i_CTRL-O "niI" set, ...) match through it.
+local MODE_FAMILIES = {
+  V = 'v',
+  S = 's',
+  ['\022'] = 'v', -- Ctrl-V (22): blockwise visual
+  ['\019'] = 's', -- Ctrl-S (19): blockwise select
+}
+
+---Whether display is disabled for a mode: its family char (first character,
+---normalized) is listed in options.exclude_mode. The option is re-read and
+---type-guarded on every call because direct writes bypass validate(); an
+---invalid value behaves like {} (every mode shows).
+---@param mode string A |nvim_get_mode()|.mode value (mode() chars).
+---@return boolean
+function M.mode_excluded(mode)
+  local excluded = config.options.exclude_mode
+  if type(excluded) ~= 'table' or type(mode) ~= 'string' then
+    return false
+  end
+  local first = mode:sub(1, 1)
+  local family = MODE_FAMILIES[first] or first
+  for _, char in ipairs(excluded) do
+    if char == family then
       return true
     end
   end
@@ -116,6 +151,13 @@ end
 ---@return nil
 local function on_key(key, typed)
   local ok, err = pcall(function()
+    -- Mode gating: nvim_get_mode() is api-fast, so calling it inside
+    -- on_key is allowed; the callback runs before the key is dispatched,
+    -- so a mode-changing key (<Esc>, i, ...) is judged by the mode it was
+    -- typed in. Dropped input behaves like an exclude_keys match below.
+    if M.mode_excluded(vim.api.nvim_get_mode().mode) then
+      return
+    end
     local raw = config.options.show == 'key' and key or typed
     -- Empty for non-typed input (e.g. the tail of a mapping expansion).
     if raw == '' then
@@ -124,7 +166,7 @@ local function on_key(key, typed)
     local entry = prettify(vim.fn.keytrans(raw))
     -- Excluded input neither repaints, extends the hide timer, nor uses a
     -- max_keys slot.
-    if is_excluded(entry) then
+    if key_excluded(entry) then
       return
     end
     record(entry)

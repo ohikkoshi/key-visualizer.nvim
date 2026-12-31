@@ -15,7 +15,8 @@
 ---@field separator? string Separator placed between entries
 ---@field item_separator? { left: string, right: string } Text wrapped around each entry's left and right side
 ---@field enabled? boolean Start visualizing right away in setup()
----@field exclude? string[] Lua patterns hiding every entry whose display text contains one
+---@field exclude_keys? string[] Lua patterns hiding every entry whose display text contains one
+---@field exclude_mode? string[] Mode chars ("n", "v", ...) whose input is not displayed
 
 ---Resolved configuration: every field present (the defaults plus the
 ---setup() merge cover all of them), so readers of M.options — field types
@@ -35,7 +36,8 @@
 ---@field separator string
 ---@field item_separator { left: string, right: string }
 ---@field enabled boolean
----@field exclude string[] Lua patterns matched against the displayed entry text
+---@field exclude_keys string[] Lua patterns matched against the displayed entry text
+---@field exclude_mode string[] Mode chars with display disabled (empty: every mode shows)
 
 local M = {}
 
@@ -57,7 +59,11 @@ M.defaults = {
   -- numbered/modifier variants, <LeftDrag>, <LeftRelease>, <MouseMove>,
   -- <ScrollWheelUp> and variants. Patterns apply to the whole rendered
   -- entry, so an entry with any mouse key mixed into a batch is hidden too.
-  exclude = { 'Mouse', 'Drag', 'Release', 'ScrollWheel' },
+  exclude_keys = { 'Mouse', 'Drag', 'Release', 'ScrollWheel' },
+  -- Mode chars matched against the first character of the current mode()
+  -- string (line/block visual normalize to "v", block select to "s").
+  -- See the MODES table below for the accepted chars.
+  exclude_mode = {},
   enabled = false,
 }
 
@@ -70,6 +76,24 @@ local POSITIONS = {
   ['top-right'] = true,
   ['top-left'] = true,
   ['top-center'] = true,
+}
+
+---Mode chars accepted by options.exclude_mode: the family char of the
+---first character of a mode() string ("n" also covers operator-pending
+---"no..." and the i_CTRL-O submodes, "i" covers completion/^X, "R" is
+---replace, "c" covers Ex). Line/block visual and select normalize to
+---"v"/"s" in keys.mode_excluded before the match, so the char set stays
+---exactly these. Prompt modes ("r...", hit-enter/more/confirm) and the
+---shell ("!") have leading chars outside this set; on Nvim 0.13+ their
+---input is not reported by vim.on_key() at all.
+local MODES = {
+  n = true,
+  v = true,
+  s = true,
+  i = true,
+  R = true,
+  c = true,
+  t = true,
 }
 
 ---Per-option value checks; each returns true when the value can be used as
@@ -120,7 +144,7 @@ local validators = {
   -- A dense array of Lua patterns ({} disables exclusion). Each pattern is
   -- probed with find('') to reject structural errors; one that still raises
   -- later is handled by on_key's stop-and-notify path.
-  exclude = function(v)
+  exclude_keys = function(v)
     if type(v) ~= 'table' then
       return false
     end
@@ -135,6 +159,23 @@ local validators = {
       end
     end
     -- A sparse table would feed a nil pattern into on_key's ipairs loop.
+    return n == #v
+  end,
+  -- A dense array of mode chars from the MODES table above ({} disables
+  -- mode gating). An unknown char warns and resets the whole option,
+  -- mirroring the position validator's treatment of a typo.
+  exclude_mode = function(v)
+    if type(v) ~= 'table' then
+      return false
+    end
+    local n = 0
+    for k, item in pairs(v) do
+      if type(k) ~= 'number' or type(item) ~= 'string' or MODES[item] ~= true then
+        return false
+      end
+      n = n + 1
+    end
+    -- A sparse table would feed a nil char into mode_excluded's ipairs loop.
     return n == #v
   end,
 }
@@ -171,12 +212,19 @@ M.options = vim.deepcopy(M.defaults)
 function M.setup(opts)
   ---@type KeyVisualizerOptions
   local merged = vim.tbl_deep_extend('force', {}, M.defaults, opts or {})
-  -- exclude is a list: a user table replaces the defaults wholesale (a deep
-  -- merge would append, and {} could not clear them). deepcopy: must not
-  -- alias the caller's table. The local helps the analyzer narrow the type.
-  local exclude = opts and opts.exclude
-  if exclude ~= nil then
-    merged.exclude = vim.deepcopy(exclude)
+  -- exclude_keys is a list: a user table replaces the defaults wholesale (a
+  -- deep merge would append, and {} could not clear them). deepcopy: must
+  -- not alias the caller's table. The local helps the analyzer narrow the
+  -- type.
+  local exclude_keys = opts and opts.exclude_keys
+  if exclude_keys ~= nil then
+    merged.exclude_keys = vim.deepcopy(exclude_keys)
+  end
+  -- exclude_mode is a list too: a user table replaces the defaults
+  -- wholesale, and deepcopy keeps it from aliasing the caller's table.
+  local exclude_mode = opts and opts.exclude_mode
+  if exclude_mode ~= nil then
+    merged.exclude_mode = vim.deepcopy(exclude_mode)
   end
   -- deepcopy: tbl_deep_extend() may share this nested table with M.defaults
   -- or the caller's opts.

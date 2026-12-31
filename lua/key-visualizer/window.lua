@@ -24,11 +24,12 @@ local winid
 ---detect a newer render and skip itself instead of closing the new overlay.
 local generation = 0
 
----Called with no arguments after the idle-hide timer has closed the
----overlay, and only when options.clear_on_hide allows clearing. Assigned
----by setup() (to keys.clear_history); nil until then.
+---Called with no arguments after hide_and_clear() has closed the overlay,
+---and only when options.clear_on_hide allows clearing: on idle-timer
+---expiry or when a display-disabled mode is entered. Assigned by setup()
+---(to keys.clear_history); nil until then.
 ---@type (fun(): any)?
-M.on_idle_hide = nil
+M.on_hide = nil
 
 ---Default highlight groups. Reapplied on every render so the overlay stays
 ---styled after colorscheme changes; `default = true` keeps user definitions.
@@ -218,6 +219,29 @@ function M.is_visible()
   return winid ~= nil and vim.api.nvim_win_is_valid(winid)
 end
 
+---Hide the overlay and, when options.clear_on_hide allows it, clear the key
+---history through the on_hide listener. Used by the expired idle timer
+---and by setup()'s hide paths (the ModeChanged autocmd and the guarded
+---on_update render) hiding the overlay on a mode listed in
+---options.exclude_mode. Safe while the overlay is hidden: hide() is a
+---no-op then and only the clear path runs, so a repeat call after
+---another hide path already hid the overlay is harmless.
+function M.hide_and_clear()
+  M.hide()
+  -- type() guard: direct writes bypass validation; an invalid value
+  -- behaves like the default (clear).
+  local clear = config.options.clear_on_hide
+  if type(clear) ~= 'boolean' then
+    clear = config.defaults.clear_on_hide
+  end
+  -- Read the live listener so one wired (or cleared) after the timer was
+  -- armed is honored.
+  local listener = M.on_hide
+  if clear and listener then
+    listener()
+  end
+end
+
 ---(Re)arm the idle-hide timer. vim.api cannot be called from a luv callback
 ---(E5560), hence schedule_wrap; the generation check discards a hide queued
 ---before a newer render.
@@ -233,19 +257,7 @@ local function arm_hide_timer()
       0,
       vim.schedule_wrap(function()
         if gen == generation then
-          M.hide()
-          -- type() guard: direct writes bypass validation; an invalid
-          -- value behaves like the default (clear).
-          local clear = config.options.clear_on_hide
-          if type(clear) ~= 'boolean' then
-            clear = config.defaults.clear_on_hide
-          end
-          -- Read the live listener so one wired (or cleared) after the
-          -- timer was armed is honored.
-          local listener = M.on_idle_hide
-          if clear and listener then
-            listener()
-          end
+          M.hide_and_clear()
         end
       end)
     )
