@@ -81,11 +81,13 @@ local POSITIONS = {
 ---Mode chars accepted by options.exclude_mode: the family char of the
 ---first character of a mode() string ("n" also covers operator-pending
 ---"no..." and the i_CTRL-O submodes, "i" covers completion/^X, "R" is
----replace, "c" covers Ex). Line/block visual and select normalize to
----"v"/"s" in keys.mode_excluded before the match, so the char set stays
+---replace, "c" covers only the command line: the Nvim 0.13+ cmdwin and
+---Ex mode are ordinary buffers, so their input goes through "n"/"i").
+---Line/block visual and select normalize to "v"/"s" in keys.mode_excluded
+---before the match, so the char set stays
 ---exactly these. Prompt modes ("r...", hit-enter/more/confirm) and the
----shell ("!") have leading chars outside this set; on Nvim 0.13+ their
----input is not reported by vim.on_key() at all.
+---shell ("!") have leading chars outside this set, and vim.on_key() does
+---not report their input.
 local MODES = {
   n = true,
   v = true,

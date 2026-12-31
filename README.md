@@ -6,7 +6,7 @@ hides itself shortly after you stop typing.
 
 ## Requirements
 
-- Neovim >= 0.12
+- Neovim >= 0.13
 
 ## Installation
 
@@ -88,7 +88,8 @@ require("key-visualizer").setup({
   exclude_mode = {},     -- mode chars whose input stays hidden: "n" normal
                          -- (operator-pending and i_CTRL-O included), "v"
                          -- visual, "s" select, "i" insert, "R" replace,
-                         -- "c" cmdline/Ex, "t" terminal. Entering a listed
+                         -- "c" cmdline (cmdwin/Ex input counts as "n"/"i"
+                         -- on Nvim 0.13+), "t" terminal. Entering a listed
                          -- mode also hides a visible overlay right away;
                          -- {} shows every mode
   enabled = false,       -- true: start capturing from setup(); a later

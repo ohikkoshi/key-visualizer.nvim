@@ -7,7 +7,7 @@ key-visualizer.nvim shows the keys you press in a floating overlay: one
 line of recent key presses at the bottom center of the editor, which hides
 itself a moment after you stop typing.
 
-Requirements: Neovim 0.12+
+Requirements: Neovim 0.13+
 
 ==============================================================================
 USAGE						    *key-visualizer-usage*
@@ -170,16 +170,20 @@ Options and defaults:					*key-visualizer-options*
 				included), "v" visual (char, line and
 				block), "s" select, "i" insert (completion
 				and ^X included), "R" replace, "c"
-				command-line and Ex, "t" terminal. Prompt
-				modes (hit-enter "r", more "rm", confirm
+				command-line, "t" terminal. The Nvim
+				0.13+ cmdwin (q:, q/, q?) and Ex mode
+				are ordinary buffers: their input is
+				judged by the mode typed there ("n",
+				"i", ...), not by "c". Prompt modes
+				(hit-enter "r", more "rm", confirm
 				"r?") and the shell ("!") are not
 				accepted: their leading chars are outside
-				the set above, and on Nvim 0.13+ their
-				input is not reported by |vim.on_key()|. A
-				key that switches modes (<Esc>, i, ...) counts
-				in the mode it was typed in. A value that is
-				not an array of listed chars warns and falls
-				back to the default {}.
+				the set above, and |vim.on_key()| reports no
+				input for them. A key that switches modes
+				(<Esc>, i, ...) counts in the mode it was
+				typed in. A value that is not an array of
+				listed chars warns and falls back to the
+				default {}.
 
 	enabled			false (default)
 				true starts the capture right away in
@@ -252,6 +256,6 @@ LIMITATIONS					    *key-visualizer-limitations*
 HEALTH						    *key-visualizer-health*
 
 :checkhealth key-visualizer
-	Checks that the running Neovim satisfies the 0.12+ requirement.
+	Checks that the running Neovim satisfies the 0.13+ requirement.
 
 vim:tw=78:ts=8:noet:ft=help:norl:

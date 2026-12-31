@@ -123,18 +123,19 @@ local MODE_FAMILIES = {
   ['\019'] = 's', -- Ctrl-S (19): blockwise select
 }
 
----Whether display is disabled for a mode: its family char (first character,
----normalized) is listed in options.exclude_mode. The option is re-read and
----type-guarded on every call because direct writes bypass validate(); an
----invalid value behaves like {} (every mode shows).
----@param mode string A |nvim_get_mode()|.mode value (mode() chars).
+---Whether display is disabled for the current mode: its family char (the
+---first character of |nvim_get_mode()|.mode, normalized) is listed in
+---options.exclude_mode. The option is re-read and type-guarded on every
+---call because direct writes bypass validate(); an empty or invalid value
+---behaves like {} (every mode shows) and returns false before the api-fast
+---mode query, so the common no-gating case costs no API call.
 ---@return boolean
-function M.mode_excluded(mode)
+function M.mode_excluded()
   local excluded = config.options.exclude_mode
-  if type(excluded) ~= 'table' or type(mode) ~= 'string' then
+  if type(excluded) ~= 'table' or #excluded == 0 then
     return false
   end
-  local first = mode:sub(1, 1)
+  local first = vim.api.nvim_get_mode().mode:sub(1, 1)
   local family = MODE_FAMILIES[first] or first
   for _, char in ipairs(excluded) do
     if char == family then
@@ -151,11 +152,12 @@ end
 ---@return nil
 local function on_key(key, typed)
   local ok, err = pcall(function()
-    -- Mode gating: nvim_get_mode() is api-fast, so calling it inside
+    -- Mode gating: mode_excluded() skips the query when exclude_mode is
+    -- empty, and its nvim_get_mode() is api-fast, so calling it inside
     -- on_key is allowed; the callback runs before the key is dispatched,
     -- so a mode-changing key (<Esc>, i, ...) is judged by the mode it was
     -- typed in. Dropped input behaves like an exclude_keys match below.
-    if M.mode_excluded(vim.api.nvim_get_mode().mode) then
+    if M.mode_excluded() then
       return
     end
     local raw = config.options.show == 'key' and key or typed

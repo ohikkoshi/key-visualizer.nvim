@@ -21,7 +21,7 @@ function M.setup(opts)
   -- visibility would let the recorded mode-switch key survive in the
   -- history and resurface on a later render.
   keys.on_update = function(entries)
-    if entries ~= nil and keys.mode_excluded(vim.api.nvim_get_mode().mode) then
+    if entries ~= nil and keys.mode_excluded() then
       window.hide_and_clear()
       return
     end
@@ -40,7 +40,7 @@ function M.setup(opts)
     callback = function()
       -- A disabled mode never shows the overlay, so neither may a resize
       -- repaint it (with clear_on_hide = false the old entries survive).
-      if window.is_visible() and not keys.mode_excluded(vim.api.nvim_get_mode().mode) then
+      if window.is_visible() and not keys.mode_excluded() then
         window.render(keys.get_history())
       end
     end,
@@ -55,7 +55,7 @@ function M.setup(opts)
     pattern = '*',
     desc = 'Hide the key-visualizer overlay when a display-disabled mode is entered',
     callback = function()
-      if window.is_visible() and keys.mode_excluded(vim.api.nvim_get_mode().mode) then
+      if window.is_visible() and keys.mode_excluded() then
         window.hide_and_clear()
       end
     end,

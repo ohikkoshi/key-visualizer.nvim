@@ -491,7 +491,8 @@ function M.render(entries)
       ensure_window(place(width, true))
     end
   end
-  vim.api.nvim_buf_set_lines(buf, 0, -1, false, { line })
+  -- Nvim 0.13+: nvim_buf_set_lines() takes a String directly.
+  vim.api.nvim_buf_set_lines(buf, 0, -1, false, line)
   -- fit_left() returns a suffix of text, so the byte difference is exactly
   -- what was dropped from the left.
   paint(buf, #text - #line, entry_ranges, sep_ranges, deco_ranges)
