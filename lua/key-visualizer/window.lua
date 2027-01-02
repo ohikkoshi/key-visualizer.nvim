@@ -465,15 +465,18 @@ function M.render(entries)
   -- avoid_cursor: compare the placed float's occupied rows (border
   -- included; nvim_open_win() may have clamped the requested row, hence
   -- the real position), widened by options.avoid_cursor_margin rows above
-  -- and below, with the cursor's screen row, and on a collision reopen at
-  -- the inverted vertical anchor. Exactly one retry: the inverted
-  -- placement is not re-checked, so a cursor inside its widened band (tiny
-  -- grids or a large margin) keeps it shown overlapping. A non-boolean
-  -- avoid_cursor behaves like false; direct writes bypass validate().
-  -- The reopen reuses the just-accepted config, so its failure is not
-  -- handled: the overlay would stay at the colliding placement.
+  -- and below, with the cursor's screen row. On a collision "opposite"
+  -- reopens at the inverted vertical anchor and "hide" closes the
+  -- overlay; any other value skips the check (direct writes into
+  -- config.options bypass validate()). The opposite retry happens
+  -- exactly once: the inverted placement is not re-checked, so a cursor
+  -- inside its widened band (tiny grids or a large margin) keeps it
+  -- shown overlapping. The reopen reuses the just-accepted config, so
+  -- its failure is not handled: the overlay would stay at the colliding
+  -- placement.
   local win = winid
-  if config.options.avoid_cursor == true and win then
+  local avoid = config.options.avoid_cursor
+  if (avoid == 'opposite' or avoid == 'hide') and win then
     -- type() guard: direct writes bypass validation; the condition
     -- mirrors the validator, so invalid values (negative, fractional or
     -- NaN) behave like the default margin.
@@ -488,6 +491,15 @@ function M.render(entries)
       and top - margin <= cursor_row
       and cursor_row <= top + placement.height - 1 + margin
     then
+      if avoid == 'hide' then
+        -- Close before painting, so the float never shows this render's
+        -- text. Arm the timer after hide(): its generation bump would
+        -- discard an earlier arm, and re-arming keeps the hidden history
+        -- expiring through hide_and_clear().
+        M.hide()
+        arm_hide_timer()
+        return
+      end
       ensure_window(place(width, true))
     end
   end

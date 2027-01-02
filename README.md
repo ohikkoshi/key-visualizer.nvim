@@ -67,12 +67,15 @@ require("key-visualizer").setup({
                          -- capture stops
   position = "bottom-center", -- one of: bottom-*/top-* (right|left|center)
   offset = { row = 0, col = 0 }, -- shift from the anchor: +row down, +col right
-  avoid_cursor = false,  -- true: move the overlay to the opposite vertical
-                         -- edge while the cursor is on or near its rows
-  avoid_cursor_margin = 3, -- with avoid_cursor: also invert while the cursor
-                         -- is within this many rows above/below the drawn
-                         -- rows (border included); 0 inverts only on
-                         -- overlapping rows
+  avoid_cursor = "none", -- while the cursor is on or near the overlay's
+                         -- rows: "none" keeps the position, "opposite"
+                         -- moves to the opposite vertical edge, "hide"
+                         -- hides the overlay until the next input after
+                         -- the cursor leaves
+  avoid_cursor_margin = 3, -- with avoid_cursor "opposite"/"hide": the band
+                         -- also counts this many rows above/below the
+                         -- drawn rows (border included) as a collision;
+                         -- 0 counts only overlapping rows
   border = "rounded",    -- |nvim_open_win()| border style, or "none"
   zindex = 200,
   separator = " ",
@@ -119,9 +122,10 @@ require("key-visualizer").setup({
   the default `exclude_keys` patterns. Patterns apply to the whole rendered
   entry, so a batch mixing an excluded key with other text disappears as
   a whole; use keycode-form patterns like `"<Release>"` to stay precise.
-- With `avoid_cursor`, input excluded by an `exclude_keys` pattern never
-  repaints the overlay, so a cursor move right after such input (e.g. a
-  mouse click) is reflected only when the next recorded input repaints.
+- With `avoid_cursor = "opposite"` or `"hide"`, a cursor move itself does
+  not repaint the overlay, and input excluded by an `exclude_keys` pattern
+  never repaints it either, so a cursor move right after such input (e.g.
+  a mouse click) is reflected only when the next recorded input repaints.
 
 ## Development
 

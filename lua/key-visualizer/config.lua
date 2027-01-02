@@ -8,8 +8,8 @@
 ---@field clear_on_hide? boolean Clear the history when the idle-hide timer hides the overlay
 ---@field position? "bottom-right"|"bottom-left"|"bottom-center"|"top-right"|"top-left"|"top-center" Overlay anchor in the editor window
 ---@field offset? { row: integer, col: integer } Shift from the anchor; +row down, +col right
----@field avoid_cursor? boolean Move the overlay to the opposite vertical edge while the cursor is on or near its rows
----@field avoid_cursor_margin? integer Rows above and below the overlay's drawn rows that still count as a cursor collision (with avoid_cursor)
+---@field avoid_cursor? "none"|"opposite"|"hide" Reaction while the cursor is on or near the overlay's rows: keep the position, move to the opposite vertical edge, or hide the overlay
+---@field avoid_cursor_margin? integer Rows above and below the overlay's drawn rows that still count as a cursor collision (with avoid_cursor "opposite" or "hide")
 ---@field border? string Floating border style (see |nvim_open_win()|)
 ---@field zindex? integer Stacking order of the overlay
 ---@field separator? string Separator placed between entries
@@ -29,7 +29,7 @@
 ---@field clear_on_hide boolean
 ---@field position "bottom-right"|"bottom-left"|"bottom-center"|"top-right"|"top-left"|"top-center"
 ---@field offset { row: integer, col: integer }
----@field avoid_cursor boolean
+---@field avoid_cursor "none"|"opposite"|"hide"
 ---@field avoid_cursor_margin integer
 ---@field border string
 ---@field zindex integer
@@ -49,7 +49,7 @@ M.defaults = {
   clear_on_hide = true,
   position = 'bottom-center',
   offset = { row = 0, col = 0 },
-  avoid_cursor = false,
+  avoid_cursor = 'none',
   avoid_cursor_margin = 3,
   border = 'rounded',
   zindex = 200,
@@ -76,6 +76,15 @@ local POSITIONS = {
   ['top-right'] = true,
   ['top-left'] = true,
   ['top-center'] = true,
+}
+
+---Reaction values accepted by options.avoid_cursor: "none" skips the
+---cursor-avoidance check, "opposite" moves the overlay to the inverted
+---vertical anchor on a collision, "hide" closes the overlay.
+local AVOID_MODES = {
+  none = true,
+  opposite = true,
+  hide = true,
 }
 
 ---Mode chars accepted by options.exclude_mode: the family char of the
@@ -120,7 +129,7 @@ local validators = {
     return type(v) == 'table' and type(v.row or 0) == 'number' and type(v.col or 0) == 'number'
   end,
   avoid_cursor = function(v)
-    return type(v) == 'boolean'
+    return type(v) == 'string' and AVOID_MODES[v] == true
   end,
   avoid_cursor_margin = function(v)
     return type(v) == 'number' and v >= 0 and v % 1 == 0

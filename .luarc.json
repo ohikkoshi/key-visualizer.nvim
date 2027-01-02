@@ -1,15 +1,15 @@
 {
-	"runtime": {
-		"version": "LuaJIT"
-	},
-	"workspace": {
-		"library": [
-			"${env:VIMRUNTIME}"
-		]
-	},
-	"diagnostics": {
-		"globals": [
-			"vim"
-		]
-	}
+  "runtime": {
+    "version": "LuaJIT"
+  },
+  "workspace": {
+    "library": [
+      "${env:VIMRUNTIME}"
+    ]
+  },
+  "diagnostics": {
+    "globals": [
+      "vim"
+    ]
+  }
 }
